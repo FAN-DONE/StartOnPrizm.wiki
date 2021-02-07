@@ -25,7 +25,7 @@ Bootloader位于闪存的开头(0XA0000000,这也是PC寄存器的初始值)
 	    int key;
 	    char buf[12];
 	    while (1) {
-		    __Itoa__(*(addr++), buf, 2);
+		    __Itoa__(*(addr++), buf, 16);
 		    locate_OS(1, 1);
 		    Print_OS(buf, 0, 0);
 		    GetKey(&key);
@@ -37,74 +37,103 @@ Bootloader位于闪存的开头(0XA0000000,这也是PC寄存器的初始值)
      #ifndef STRING_H
      #define STRING_H
 
-     char* __Itoa_16__(unsigned int num, char* str) {
-        char ind[] = { '0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F' };
-        unsigned n = num;
-        while (n) {
-            *(str++) = ind[(n & 0xF0000000) >> 28];
-            n <<= 4;
-        }
-        *str = '\0';
-        return str;
-    }
-    char* __Itoa_2__(unsigned int num, char* str) {
-        unsigned n = num;
-        while (n) {
-            *(str++) = (((n & 0x80000000) >> 31) + '0');
-            n <<= 1;
-        }
-        *str = '\0';
-        return str;
-    }
-    char* __Itoa_10__(int num, char* str) {
+     char* __Itoa__(int num, unsigned int radix) {
         int n = num;
-        int count = 0;
         int sign = 0;
-        char buf[16];
-        if (num < 0) {
-            sign = 1;
-            n = -num;
-        }
-        while (n) {
-            buf[count++] = ((n % 10) + '0');
-            n /= 10;
-        }
-        if (sign == 1) {
-            buf[count++] = '-';
-        }
-        for (int i = (count - 1); i >= 0; --i) {
-            *(str++) = buf[i];
-        }
-        *str = '\0';
-        return str;
-    }
-    char* __Itoa__(int num, char* str, unsigned int radix) {
+        static char buf[36];
         char ind[] = "0123456789ABCDEF";
-        int n = num;
-        int count = 0;
-        int sign = 0;
-        char buf[36];
+        char* p = &buf[35];
+        *p = '\0';
         if (num < 0) {
             sign = 1;
             n = -num;
         }
-        while (n) {
-            buf[count++] = ind[n % radix];
-            n /= radix;
-        }
-        if (sign == 1) {
-            buf[count++] = '-';
-        }
-        for (int i = (count - 1); i >= 0; --i) {
-            *(str++) = buf[i];
-        }
-        *str = '\0';
-        return str;
+        if (n == 0)
+            *--p = '0';
+        else
+            while (n) {
+                *--p = ind[n % radix];
+                n /= radix;
+            }
+        if (sign)
+            *--p = '-';
+        return p;
     }
+
     
     
     #endif
-代码的简陋和冗余，请不要见怪。  
+  
 
-反汇编的结果
+反汇编结果
 ===========
+    0XA0000000  MOV.L @(30,PC),R15    ;0xfd804000
+    0XA0000002  MOV.L @(31.PC),R4     ;0x7000f000
+    0XA0000004  LDC R4,SR             
+    0XA0000006  MOV.L @(31,PC),R1     ;0xfec10ec1
+    0XA0000008  MOV #1,R5             
+    0XA000000A  MOV.L @(31,PC),R4     ;0xa4152015
+    0XA000000C  MOV #16,R7            
+    0XA000000E  MOV.L @(31,PC),R2     ;0x10151315
+    
+    0XA0000010  SHLL8 R7              
+    0XA0000012  MOV.L @(31,PC),R14    ;0xff001000
+    0XA0000014  MOV #255,R6           
+    0XA0000016  MOV.L R2,@R1          
+    0XA0000018  MOV.L R5,@R4          
+    0XA000001A  MOV 8,R5              
+    0XA000001C  MOV.L R7,@(4,R4)      
+    0XA000001E  MOV #160,R7           
+
+    0XA0000020  SHLL8 R7              
+    0XA0000022  MOV.L R6,@(6,R4)      
+    0XA0000024  SHLL16 R7             
+    0XA0000026  SHLL8 R5              
+    0XA0000028  MOV.L R5,@(3,R14)     
+    0XA000002A  ADD #51,R14           
+    0XA000002C  MOV #4,R1             
+    0XA000002E  MOV.L @(25,PC),R3     ;0xa0006700
+
+    0XA0000030  JSR @R3               
+    0XA0000032  MOV.L R1,@R14         
+    0XA0000034  MOV.L @(24,PC),R3     ;0xa00069a0
+    0XA0000036  JSR @R3               
+    0XA0000038  MOV.W @(11,PC),R3     ;0xa00b
+    0XA000003A  MOV.L @(24,PC),R3     ;0xa0006700
+    0XA000003C  JSR @R3               
+    0XA000003E  MOV.W @(11,PC),R3     ;0xd612
+
+    0XA0000040  MOV.L @(5,R14),R2     ;0xd612a007
+    0XA0000042  EXTU.W R2,R0          
+    0XA0000044  TST R0,R0             
+    0XA0000046  BT 6                  ;goto 0xa0000056
+    0XA0000048  CMP/EQ #32,R0         
+    0XA000004A  BT 8                  ;goto 0xa000005e
+    0XA000004C  MOV.W @(21,PC),R6     ;0xa023
+    0XA000004E  CMP/EQ R6,R0          
+
+    0XA0000050  BT 9                  ;goto 0xa0000066
+    0xA0000052  BRA 11                ;goto 0xa000006c
+    0xA0000054  MOV.W @(11,PC),R0     ;0x430b
+    0xA0000056  MOV.L @(18,PC),R2     ;(0xa00000a0)
+    0xA0000058  MOV.L @(18,PC),R6     ;(0xa00000a4)
+    0xA000005A  BRA 7                 ;goto 0xa000006c
+    0xA000005C  MOV.L R6,@R2
+    0xA000005E  MOV.L @(16,PC),R2     ;(0xa00000a0)
+
+    0xA0000060  MOV.L @(17,PC),R6     ;(0xa00000a8)
+    0xA0000062  BRA 3                 ;goto 0xa000006c
+    0xA0000064  MOV.L R6,@R2
+    0xA0000066  MOV.L @(14,PC),R2     ;(0xa00000a0)
+    0xA0000068  MOV.L @(16,PC),R6     ;(0xa00000ac)
+    0xA000006A  MOV.L R6,@R2
+    0xA000006C  MOV.L @(16,PC),R3     ;(0xa00000b0)
+    0xA000006E  JSR @R3
+
+    0xA0000070  MOV.W @(11,PC),R3     ;0x2015
+    0xA0000072  BRA 4091              ;goto 0xa000206c
+    0xA0000074  MOV.W @(251,PC),R15   ;(0xa000026e)
+    0XA0000076  BRA 4035              ;goto 0xa0002000
+    0XA0000078  MOV.W @(195,PC),R15   ;(0xa0000202)
+    0XA000007A  BRA 35                ;goto 0xa00000c4
+    
