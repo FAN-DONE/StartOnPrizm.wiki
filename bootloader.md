@@ -70,7 +70,7 @@ Bootloader位于闪存的开头(0XA0000000,这也是PC寄存器的初始值)
     0XA0000000  MOV.L @(30,PC),R15    ;0xfd804000->R15
     0XA0000002  MOV.L @(31.PC),R4     ;0x7000f000->R4
     0XA0000004  LDC R4,SR             ;R4->SR
-    0XA0000006  MOV.L @(31,PC),R1     ;0xfec10ec1
+    0XA0000006  MOV.L @(31,PC),R1     ;0xfec10ec1->R1
     0XA0000008  MOV #1,R5             
     0XA000000A  MOV.L @(31,PC),R4     ;0xa4152015->R4
     0XA000000C  MOV #16,R7            
@@ -83,7 +83,6 @@ Bootloader位于闪存的开头(0XA0000000,这也是PC寄存器的初始值)
     0XA0000018  MOV.L R5,@R4          ;值1写入地址0xa4152015
     0XA000001A  MOV 8,R5              
     0XA000001C  MOV.L R7,@(4,R4)      ;值4096写入地址0xA4152025
-
     0XA000001E  MOV #160,R7           
 
     0XA0000020  SHLL8 R7              ;40960->R7
