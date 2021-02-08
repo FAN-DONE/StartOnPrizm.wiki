@@ -3,7 +3,7 @@
 Bootloader是啥?
 ==============
 简单来说，是Prizm开机(装上电池时)执行的代码，它将初始化各种硬件，然后启动操作系统.<br>
-Bootloader位于闪存的开头(0XA0000000,这也是PC寄存器的初始值)  
+Bootloader位于闪存的开头(0XA0000000)  
 
 怎么写?
 ======
@@ -21,16 +21,14 @@ Bootloader位于闪存的开头(0XA0000000,这也是PC寄存器的初始值)
     #include <fxcg/serial.h>
     #include "STRING.h"
     int main() {
-	    unsigned short* addr = (unsigned short*)0xA0000000;
-	    int key;
-	    char buf[12];
-	    while (1) {
-		    __Itoa__(*(addr++), buf, 16);
-		    locate_OS(1, 1);
-		    Print_OS(buf, 0, 0);
-		    GetKey(&key);
+	unsigned short* addr = (unsigned short*)0xA0000000;
+	int key;
+	while (1) {
+		locate_OS(1, 1);
+		Print_OS(__Itoa__(*(addr++), 16), 0, 0);
+		GetKey(&key);
 	    }
-     }
+    }
 
 下面是`STRING.H`的内容：  
 
@@ -136,4 +134,66 @@ Bootloader位于闪存的开头(0XA0000000,这也是PC寄存器的初始值)
     0XA0000076  BRA 4035              ;跳转到0xa0002000
     0XA0000078  MOV.W @(195,PC),R15   ;(0xa0000202)->R15
     0XA000007A  BRA 35                ;跳转到0xa00000c4
-    
+    ...
+
+它做了什么?
+=========
+通过反汇编可以看出这段代码写入了一些地址，像是初始化某些硬件，做了一些检查，并跳转到操作系统的某处。原谅我是汇编小白，我无法得到更多信息。并且，某些指令看起来很怪，我无法确定是否是反汇编的错误。  
+
+CPU硬件
+======
+我们将对照着SH7724和SH7730手册，了解CPU的硬件。  
+两种芯片均为SH4A架构，但具有的功能不同。  
+|              | SH7724                | SH7730                   |  
+|:------------:|:---------------------:|:------------------------:|  
+|CPU           |Y                      |Y                         |  
+|FPU           |Y                      |Y                         |  
+|CacheMemory   |Y                      |Y                         |  
+|MMU           |Y                      |Y                         |  
+|SecondaryCache|Y                      |**N**                     |  
+|IL memory     |Y                      |Y                         |  
+|SuperHywayBus |Y(64位)                |**N**(32位)                |  
+|RS memory     |Y(2KB)                 |**N**                      |  
+|INTC          |Y                      |Y                          |  
+|BSC           |Y                      |Y                          |  
+|DBSC          |Y                      |**N**                      |  
+|DMAC          |Y                      |Y                          |  
+|CPG           |Y                      |Y                          |  
+|RWDT          |Y                      |Y                          |  
+|TMU           |Y                      |Y                          |  
+|TPU           |Y                      |Y                          |  
+|CMT           |Y                      |Y                          |  
+|RTC           |Y                      |Y                          |  
+|IIC           |Y                      |Y                          |  
+|SIOF          |Y                      |Y                          |  
+|SCIF          |Y                      |Y                          |  
+|SCIFA         |Y                      |Y                          |  
+|IrDA          |Y                      |Y                          |  
+|KEYSC         |Y                      |**N**                      |  
+|ATAPI         |Y                      |**N**                      |  
+|USB2.0        |Y                      |**N**                      |  
+|VPU           |Y                      |**N**                      |  
+|VIO5          |Y                      |**N**                      |  
+|2DG           |Y                      |**N**                      |  
+|LCDC          |Y                      |**N**                      |  
+|UBC           |Y                      |Y                          |  
+|H-UDI         |Y                      |Y                          |  
+|ADC           |**N**                  |Y                          |  
+|DAC           |**N**                  |Y                          |  
+|JPU           |Y                      |**N**                      |  
+|MERAM         |Y                      |**N**                      |  
+|2DDMAC        |Y                      |**N**                      |
+|TSIF          |Y                      |**N**                      |
+|FSI           |Y                      |**N**                      |
+|SPU           |Y                      |**N**                      |
+|ETHERMAC      |Y                      |**N**                      |
+|MMCIF         |Y                      |**N**                      |
+|SDHI          |Y                      |**N**                      |
+
+可以看到，SH7724似乎是为MP3一类的产品设计的，它具有音频,USB,按键,JPG解码和2D图形加速等功能。SH7730几乎是其割阉版。Prizm所采用的定制芯片与SH7724更为相似。  
+要启动bootloader，除了重新上电或是触发系统错误外，执行下面代码也能实现:
+
+    __asm__("mov.l .addr,r4\n"
+		"jmp @r4\n"
+		".addr:\n"
+		".long 0x80000000\n");
