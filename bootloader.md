@@ -7,7 +7,7 @@ Bootloader位于闪存的开头(0XA0000000)
 
 怎么写?
 ======
-好吧，我们现在一无所知，但可以看看Prizm官方的bootloader是怎么样的。Prizm计算器给用户的权限很高，对于bootloader可以随意读取甚至擦除。<br>
+首要的，bootloader应该要做什么，有什么功能，好吧，我们现在一无所知，但可以看看Prizm官方的bootloader是怎么样的。Prizm计算器给用户的权限很高，对于bootloader可以随意读取甚至擦除。<br>
 这且不提，下面我们尝试反汇编bootloader。不过，这个工作是枯燥乏味的。因为我不打算使用任何工具，而是查手册人工翻译。  
 下面是读取bootloader的代码，请将它编译为g3a安装到计算器上:  
   
